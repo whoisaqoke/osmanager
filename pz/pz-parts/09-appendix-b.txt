@@ -1,0 +1,104 @@
+PB
+H1R|ПРИЛОЖЕНИЕ Б
+P|В данном приложении представлены фрагменты разметки XAML: страница установки, главное окно и ресурсы темы.
+LCAP|Листинг Б.1|InstallView.xaml
+CODE|<ComboBox ItemsSource="{Binding Modes}"
+CODE|          SelectedItem="{Binding SelectedMode}">
+CODE|    <ComboBox.ItemTemplate>
+CODE|        <DataTemplate>
+CODE|            <TextBlock Text="{Binding Title}"
+CODE|                       TextTrimming="CharacterEllipsis" />
+CODE|        </DataTemplate>
+CODE|    </ComboBox.ItemTemplate>
+CODE|</ComboBox>
+CODE|
+CODE|<ComboBox ItemsSource="{Binding TargetVolumes}"
+CODE|          SelectedItem="{Binding SelectedTargetVolume}">
+CODE|    <ComboBox.ItemTemplate>
+CODE|        <DataTemplate>
+CODE|            <TextBlock Text="{Binding DisplayText}"
+CODE|                       TextTrimming="CharacterEllipsis" />
+CODE|        </DataTemplate>
+CODE|    </ComboBox.ItemTemplate>
+CODE|</ComboBox>
+CODE|
+CODE|<ComboBox ItemsSource="{Binding Editions}"
+CODE|          SelectedItem="{Binding SelectedEdition}"
+CODE|          IsEnabled="{Binding HasEditions}">
+CODE|    <ComboBox.ItemTemplate>
+CODE|        <DataTemplate>
+CODE|            <TextBlock Text="{Binding DisplayText}" />
+CODE|        </DataTemplate>
+CODE|    </ComboBox.ItemTemplate>
+CODE|</ComboBox>
+CODE|
+CODE|<Button Content="Применить образ на раздел"
+CODE|        Command="{Binding ApplyCommand}"
+CODE|        Style="{StaticResource DangerButtonStyle}"
+CODE|        Visibility="{Binding IsApplyMode,
+CODE|            Converter={StaticResource BoolToVisibility}}" />
+PB
+LCAP|Листинг Б.2|MainWindow.xaml
+CODE|<Window.Resources>
+CODE|    <DataTemplate DataType="{x:Type vm:OverviewViewModel}">
+CODE|        <pages:OverviewView />
+CODE|    </DataTemplate>
+CODE|    <DataTemplate DataType="{x:Type vm:BootEntriesViewModel}">
+CODE|        <pages:BootEntriesView />
+CODE|    </DataTemplate>
+CODE|    <DataTemplate DataType="{x:Type vm:InstallViewModel}">
+CODE|        <pages:InstallView />
+CODE|    </DataTemplate>
+CODE|</Window.Resources>
+CODE|
+CODE|<ListBox ItemsSource="{Binding Pages}"
+CODE|         SelectedItem="{Binding SelectedPage, Mode=TwoWay}"
+CODE|         Style="{StaticResource NavListBoxStyle}">
+CODE|    <ListBox.ItemTemplate>
+CODE|        <DataTemplate>
+CODE|            <StackPanel Orientation="Horizontal">
+CODE|                <TextBlock Text="{Binding Icon}"
+CODE|                           FontFamily="Segoe MDL2 Assets"
+CODE|                           FontSize="15" />
+CODE|                <TextBlock Text="{Binding Title}"
+CODE|                           Margin="10,0,0,0"
+CODE|                           VerticalAlignment="Center" />
+CODE|            </StackPanel>
+CODE|        </DataTemplate>
+CODE|    </ListBox.ItemTemplate>
+CODE|</ListBox>
+PB
+LCAP|Листинг Б.3|ThemeStyles.xaml
+CODE|<Style x:Key="CardStyle" TargetType="Border">
+CODE|    <Setter Property="Background"
+CODE|            Value="{DynamicResource SurfaceBrush}" />
+CODE|    <Setter Property="BorderBrush"
+CODE|            Value="{DynamicResource BorderBrush}" />
+CODE|    <Setter Property="BorderThickness" Value="1" />
+CODE|    <Setter Property="CornerRadius" Value="6" />
+CODE|    <Setter Property="Padding" Value="16" />
+CODE|</Style>
+CODE|
+CODE|<Style x:Key="CaptionTextStyle" TargetType="TextBlock">
+CODE|    <Setter Property="Foreground"
+CODE|            Value="{DynamicResource TextDimBrush}" />
+CODE|    <Setter Property="FontSize" Value="10" />
+CODE|    <Setter Property="FontWeight" Value="SemiBold" />
+CODE|</Style>
+CODE|
+CODE|<Style x:Key="DangerButtonStyle" TargetType="Button"
+CODE|       BasedOn="{StaticResource BaseButtonStyle}">
+CODE|    <Setter Property="Background"
+CODE|            Value="{DynamicResource DangerSoftBrush}" />
+CODE|    <Setter Property="BorderBrush"
+CODE|            Value="{DynamicResource DangerBrush}" />
+CODE|    <Setter Property="Foreground"
+CODE|            Value="{DynamicResource DangerBrush}" />
+CODE|</Style>
+CODE|
+CODE|<Style x:Key="TableListBoxStyle" TargetType="ListBox">
+CODE|    <Setter Property="Background" Value="Transparent" />
+CODE|    <Setter Property="BorderThickness" Value="0" />
+CODE|    <Setter Property="ItemContainerStyle"
+CODE|            Value="{StaticResource TableRowStyle}" />
+CODE|</Style>

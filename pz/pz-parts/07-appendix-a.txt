@@ -1,0 +1,189 @@
+﻿PB
+H1R|ПРИЛОЖЕНИЕ А
+P|В данном приложении представлены фрагменты кода сервисов приложения на языке C#.
+LCAP|Листинг А.1|ProcessRunner.cs
+CODE|public async Task<ProcessResult> RunAsync(
+CODE|    string fileName,
+CODE|    IReadOnlyList<string> arguments,
+CODE|    TimeSpan timeout,
+CODE|    CancellationToken cancellationToken = default)
+CODE|{
+CODE|    var startInfo = new ProcessStartInfo(fileName)
+CODE|    {
+CODE|        UseShellExecute = false,
+CODE|        CreateNoWindow = true,
+CODE|        RedirectStandardOutput = true,
+CODE|        RedirectStandardError = true,
+CODE|        StandardOutputEncoding = OemEncoding.Value,
+CODE|        StandardErrorEncoding = OemEncoding.Value
+CODE|    };
+CODE|    foreach (var argument in arguments)
+CODE|    {
+CODE|        startInfo.ArgumentList.Add(argument);
+CODE|    }
+CODE|    using var process = new Process { StartInfo = startInfo };
+CODE|    process.Start();
+CODE|    // Потоки читаются параллельно, иначе процесс
+CODE|    // может заблокироваться на заполненном буфере.
+CODE|    var output = process.StandardOutput
+CODE|        .ReadToEndAsync(CancellationToken.None);
+CODE|    var error = process.StandardError
+CODE|        .ReadToEndAsync(CancellationToken.None);
+CODE|    var timedOut = false;
+CODE|    using var waitCts =
+CODE|        CancellationTokenSource.CreateLinkedTokenSource(
+CODE|            cancellationToken);
+CODE|    waitCts.CancelAfter(timeout);
+CODE|    try
+CODE|    {
+CODE|        await process.WaitForExitAsync(waitCts.Token);
+CODE|    }
+CODE|    catch (OperationCanceledException)
+CODE|    {
+CODE|        timedOut = !cancellationToken.IsCancellationRequested;
+CODE|        TryKill(process);
+CODE|        await process.WaitForExitAsync(CancellationToken.None);
+CODE|    }
+CODE|    // ...
+CODE|}
+PB
+LCAP|Листинг А.2|BcdParser.cs
+CODE|public static BcdStore Parse(string output)
+CODE|{
+CODE|    var sections = SplitSections(output);
+CODE|    var entries = new List<BcdEntry>();
+CODE|    var bootManager = new Dictionary<string, string>(
+CODE|        StringComparer.OrdinalIgnoreCase);
+CODE|
+CODE|    foreach (var section in sections)
+CODE|    {
+CODE|        var map = ToDictionary(section.Pairs);
+CODE|        var identifier = GetIdentifier(map, section.Pairs);
+CODE|        if (identifier is null)
+CODE|        {
+CODE|            continue;
+CODE|        }
+CODE|
+CODE|        var kind = DetectKind(identifier, map);
+CODE|        var description = GetValue(map, "description");
+CODE|
+CODE|        entries.Add(new BcdEntry(
+CODE|            Identifier: identifier,
+CODE|            Description: string.IsNullOrWhiteSpace(description)
+CODE|                ? identifier
+CODE|                : description,
+CODE|            Kind: kind,
+CODE|            Device: GetValue(map, "device"),
+CODE|            Path: GetValue(map, "path"),
+CODE|            Locale: GetValue(map, "locale"),
+CODE|            Inherit: GetValue(map, "inherit"),
+CODE|            IsCurrent: identifier.Equals("{current}",
+CODE|                StringComparison.OrdinalIgnoreCase),
+CODE|            IsDefault: false,
+CODE|            Values: map));
+CODE|
+CODE|        if (kind == BcdEntryKind.BootManager)
+CODE|        {
+CODE|            bootManager = map;
+CODE|        }
+CODE|    }
+CODE|
+CODE|    var defaultId = GetValue(bootManager, "default");
+CODE|    var order = SplitList(GetValue(bootManager, "displayorder"));
+CODE|    // ...
+CODE|}
+PB
+LCAP|Листинг А.3|BcdService.WinPe.cs
+CODE|var ramdiskDevice =
+CODE|    $"ramdisk=[{request.DriveLetter}]{request.WimPath}" +
+CODE|    ",{ramdiskOptionsIdentifier}";
+CODE|
+CODE|var steps = new[]
+CODE|{
+CODE|    new[] { "/set", createdIdentifier, "device",
+CODE|        ramdiskDevice },
+CODE|    new[] { "/set", createdIdentifier, "osdevice",
+CODE|        ramdiskDevice },
+CODE|    new[] { "/set", createdIdentifier, "path",
+CODE|        request.Uefi
+CODE|            ? @"\windows\system32\boot\winload.efi"
+CODE|            : @"\windows\system32\boot\winload.exe" },
+CODE|    new[] { "/set", createdIdentifier, "systemroot",
+CODE|        @"\windows" },
+CODE|    new[] { "/set", createdIdentifier, "winpe", "yes" },
+CODE|    new[] { "/set", createdIdentifier, "detecthal", "yes" },
+CODE|    new[] { "/displayorder", createdIdentifier, "/addlast" }
+CODE|};
+CODE|
+CODE|foreach (var step in steps)
+CODE|{
+CODE|    await RunCommandAsync(step, cancellationToken);
+CODE|}
+CODE|
+CODE|// При любой ошибке выше выполняется откат:
+CODE|// удаление записи и, при необходимости,
+CODE|// созданного объекта {ramdiskoptions}.
+PB
+LCAP|Листинг А.4|ImageApplyService.cs
+CODE|progress?.Report(new WinPeInstallProgress(
+CODE|    "Проверка раздела", 2));
+CODE|EnsureTargetVolume(drive);
+CODE|
+CODE|var (mount, wimPath) = await Task.Run(
+CODE|        () => MountAndFindImage(isoPath),
+CODE|        cancellationToken);
+CODE|
+CODE|using (mount)
+CODE|{
+CODE|    var wimSize = new FileInfo(wimPath).Length;
+CODE|    var editions = await ReadEditionsAsync(
+CODE|        wimPath, cancellationToken);
+CODE|    var edition = editions.FirstOrDefault(
+CODE|        item => item.Index == editionIndex);
+CODE|
+CODE|    EnsureEnoughSpace(drive,
+CODE|        CalculateRequiredBytes(wimSize));
+CODE|
+CODE|    // bcdboot — единственный шаг, меняющий BCD,
+CODE|    // поэтому копия создаётся до него.
+CODE|    var backup = await _bcdService.CreateBackupAsync(
+CODE|        cancellationToken: cancellationToken);
+CODE|
+CODE|    var apply = await RunApplyAsync(wimPath, drive,
+CODE|        editionIndex, wimSize, progress,
+CODE|        cancellationToken);
+CODE|
+CODE|    if (apply.ExitCode != 0)
+CODE|    {
+CODE|        throw new BcdOperationException(
+CODE|            BcdErrorKind.CommandFailed,
+CODE|            "DISM не смог применить образ.");
+CODE|    }
+CODE|
+CODE|    EnsureAppliedSystem(drive);
+CODE|    // ...
+CODE|}
+PB
+LCAP|Листинг А.5|WinPeScripts.cs
+CODE|internal static class WinPeScripts
+CODE|{
+CODE|    public const string WinPeshIni =
+CODE|        "[LaunchApps]\n" +
+CODE|        "%SYSTEMROOT%\\system32\\wpeinit.exe\n" +
+CODE|        "%SYSTEMROOT%\\system32\\cmd.exe, /k " +
+CODE|        "%SYSTEMROOT%\\system32\\osbm-setup.cmd\n";
+CODE|
+CODE|    public const string SetupScript =
+CODE|        "@echo off\r\n" +
+CODE|        "title OS Boot Manager - Windows Setup\r\n" +
+CODE|        "for %%D in (C D E F G H I J K L M N O P Q " +
+CODE|        "R S T U V W Y Z) do (\r\n" +
+CODE|        "    if exist \"%%D:\\OSBootManager\\Setup" +
+CODE|        "\\setup.exe\" (\r\n" +
+CODE|        "        start \"\" \"%%D:\\OSBootManager" +
+CODE|        "\\Setup\\setup.exe\"\r\n" +
+CODE|        "        goto :eof\r\n" +
+CODE|        "    )\r\n" +
+CODE|        ")\r\n" +
+CODE|        "echo Installation files were not found.\r\n";
+CODE|}

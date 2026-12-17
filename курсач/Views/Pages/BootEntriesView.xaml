@@ -1,0 +1,304 @@
+﻿<UserControl x:Class="OsBootManager.Views.Pages.BootEntriesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d"
+             d:DesignHeight="620"
+             d:DesignWidth="900">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Панель действий -->
+        <Grid Margin="0,0,0,10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <Button Content="Обновить"
+                    Command="{Binding RefreshCommand}"
+                    Style="{StaticResource PrimaryButtonStyle}" />
+
+            <TextBlock Grid.Column="1"
+                       Text="{Binding SummaryText}"
+                       Margin="12,0,12,0"
+                       VerticalAlignment="Center"
+                       FontSize="11"
+                       Foreground="{DynamicResource TextMutedBrush}"
+                       TextTrimming="CharacterEllipsis" />
+
+            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="Чтение BCD…"
+                           Foreground="{DynamicResource TextMutedBrush}"
+                           FontSize="11"
+                           Margin="0,0,10,0">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsBusy}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+
+                <TextBlock Text="{Binding LastUpdatedText, StringFormat=Обновлено: {0}}"
+                           FontSize="10"
+                           Foreground="{DynamicResource TextDimBrush}"
+                           VerticalAlignment="Center" />
+            </StackPanel>
+        </Grid>
+
+        <!-- Таблица записей -->
+        <Border Grid.Row="1"
+                Style="{StaticResource CardStyle}"
+                Padding="0"
+                ClipToBounds="True">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <Border Background="Transparent"
+                        BorderBrush="{DynamicResource BorderBrush}"
+                        BorderThickness="0,0,0,1"
+                        Padding="13,8">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="140" />
+                            <ColumnDefinition Width="180" />
+                            <ColumnDefinition Width="150" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Запись" Style="{StaticResource TableHeaderTextStyle}" />
+                        <TextBlock Grid.Column="1" Text="Тип" Style="{StaticResource TableHeaderTextStyle}" />
+                        <TextBlock Grid.Column="2" Text="Устройство" Style="{StaticResource TableHeaderTextStyle}" />
+                        <TextBlock Grid.Column="3" Text="Статус" Style="{StaticResource TableHeaderTextStyle}" />
+                    </Grid>
+                </Border>
+
+                <ListBox Grid.Row="1"
+                         ItemsSource="{Binding Entries}"
+                         SelectedItem="{Binding SelectedEntry, Mode=TwoWay}"
+                         Style="{StaticResource TableListBoxStyle}"
+                         ScrollViewer.VerticalScrollBarVisibility="Auto">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="140" />
+                                    <ColumnDefinition Width="180" />
+                                    <ColumnDefinition Width="150" />
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Description}"
+                                               FontWeight="SemiBold"
+                                               FontSize="12"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Identifier}"
+                                               FontFamily="Cascadia Mono, Consolas"
+                                               FontSize="10"
+                                               Foreground="{DynamicResource TextDimBrush}"
+                                               TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+
+                                <TextBlock Grid.Column="1"
+                                           Text="{Binding KindText}"
+                                           VerticalAlignment="Center"
+                                           FontSize="11"
+                                           Foreground="{DynamicResource TextMutedBrush}"
+                                           TextTrimming="CharacterEllipsis" />
+
+                                <TextBlock Grid.Column="2"
+                                           Text="{Binding Device}"
+                                           ToolTip="{Binding Device}"
+                                           VerticalAlignment="Center"
+                                           FontSize="11"
+                                           TextTrimming="CharacterEllipsis" />
+
+                                <WrapPanel Grid.Column="3" VerticalAlignment="Center">
+                                    <Border Style="{StaticResource BadgeBorderStyle}"
+                                            Background="{DynamicResource AccentSoftBrush}"
+                                            Visibility="{Binding IsCurrent, Converter={StaticResource BoolToVisibility}}">
+                                        <TextBlock Text="Текущая"
+                                                   Style="{StaticResource BadgeTextStyle}"
+                                                   Foreground="{DynamicResource TextBrush}" />
+                                    </Border>
+                                    <Border Style="{StaticResource BadgeBorderStyle}"
+                                            Visibility="{Binding IsDefault, Converter={StaticResource BoolToVisibility}}">
+                                        <TextBlock Text="По умолчанию"
+                                                   Style="{StaticResource BadgeTextStyle}"
+                                                   Foreground="{DynamicResource SuccessBrush}" />
+                                    </Border>
+                                    <Border Style="{StaticResource BadgeBorderStyle}"
+                                            Visibility="{Binding IsBootManager, Converter={StaticResource BoolToVisibility}}">
+                                        <TextBlock Text="Диспетчер"
+                                                   Style="{StaticResource BadgeTextStyle}" />
+                                    </Border>
+                                </WrapPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+
+                <StackPanel Grid.Row="1"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Margin="24">
+                    <StackPanel.Style>
+                        <Style TargetType="StackPanel">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding HasEntries}" Value="False" />
+                                        <Condition Binding="{Binding IsBusy}" Value="False" />
+                                        <Condition Binding="{Binding HasError}" Value="False" />
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </MultiDataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </StackPanel.Style>
+
+                    <TextBlock Text="&#xE8FD;"
+                               FontFamily="Segoe MDL2 Assets"
+                               FontSize="24"
+                               Foreground="{DynamicResource TextDimBrush}"
+                               HorizontalAlignment="Center" />
+                    <TextBlock Text="Записи BCD не загружены"
+                               FontSize="13"
+                               FontWeight="SemiBold"
+                               HorizontalAlignment="Center"
+                               Margin="0,8,0,0" />
+                    <TextBlock Text="Нажмите «Обновить», чтобы прочитать хранилище через bcdedit /enum."
+                               Foreground="{DynamicResource TextMutedBrush}"
+                               FontSize="11"
+                               HorizontalAlignment="Center"
+                               TextAlignment="Center"
+                               TextWrapping="Wrap"
+                               MaxWidth="420"
+                               Margin="0,4,0,0" />
+                </StackPanel>
+
+                <!-- Ошибка чтения BCD -->
+                <StackPanel Grid.Row="1"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Margin="24">
+                    <StackPanel.Style>
+                        <Style TargetType="StackPanel">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding HasError}" Value="True" />
+                                        <Condition Binding="{Binding HasEntries}" Value="False" />
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </MultiDataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </StackPanel.Style>
+
+                    <TextBlock Text="&#xE783;"
+                               FontFamily="Segoe MDL2 Assets"
+                               FontSize="24"
+                               Foreground="{DynamicResource DangerBrush}"
+                               HorizontalAlignment="Center" />
+                    <TextBlock Text="Хранилище BCD недоступно"
+                               FontSize="13"
+                               FontWeight="SemiBold"
+                               HorizontalAlignment="Center"
+                               Margin="0,8,0,0" />
+                    <TextBlock Text="Причина указана в сообщении выше. Запустите приложение от имени администратора и нажмите «Обновить»."
+                               Foreground="{DynamicResource TextMutedBrush}"
+                               FontSize="11"
+                               HorizontalAlignment="Center"
+                               TextAlignment="Center"
+                               TextWrapping="Wrap"
+                               MaxWidth="420"
+                               Margin="0,4,0,0" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Подробности выбранной записи -->
+        <Border Grid.Row="2"
+                Style="{StaticResource CardStyle}"
+                Padding="13"
+                Margin="0,10,0,0">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <Grid>
+                    <TextBlock Text="Выбранная запись" Style="{StaticResource CaptionTextStyle}" />
+                    <TextBlock Text="{Binding SelectedEntry.Identifier}"
+                               HorizontalAlignment="Right"
+                               FontFamily="Cascadia Mono, Consolas"
+                               FontSize="10"
+                               Foreground="{DynamicResource TextDimBrush}" />
+                </Grid>
+
+                <Grid Grid.Row="1" Margin="0,8,0,0">
+                    <TextBlock Text="Выберите запись в таблице, чтобы увидеть все значения."
+                               FontSize="11"
+                               Foreground="{DynamicResource TextMutedBrush}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasSelection}" Value="False">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+
+                    <ScrollViewer MaxHeight="132"
+                                  VerticalScrollBarVisibility="Auto"
+                                  Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisibility}}">
+                        <ItemsControl ItemsSource="{Binding SelectedEntry.Values}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Width="240" Margin="0,0,14,7">
+                                        <TextBlock Text="{Binding Name}"
+                                                   Style="{StaticResource CaptionTextStyle}" />
+                                        <TextBlock Text="{Binding Value}"
+                                                   TextWrapping="Wrap"
+                                                   FontFamily="Cascadia Mono, Consolas"
+                                                   FontSize="11" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Grid>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

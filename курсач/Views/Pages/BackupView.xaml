@@ -1,0 +1,348 @@
+﻿<UserControl x:Class="OsBootManager.Views.Pages.BackupView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d"
+             d:DesignHeight="620"
+             d:DesignWidth="900">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                  HorizontalScrollBarVisibility="Disabled">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Предупреждение об отсутствии прав -->
+            <Border Grid.Row="0"
+                    CornerRadius="5"
+                    Padding="12"
+                    Margin="0,0,0,10"
+                    Background="{DynamicResource DangerSoftBrush}"
+                    BorderBrush="{DynamicResource DangerBrush}"
+                    BorderThickness="1">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding CanMutate}" Value="False">
+                                <Setter Property="Visibility" Value="Visible" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="&#xE7BA;"
+                               FontFamily="Segoe MDL2 Assets"
+                               FontSize="15"
+                               Foreground="{DynamicResource DangerBrush}"
+                               VerticalAlignment="Top"
+                               Margin="0,1,0,0" />
+                    <StackPanel Grid.Column="1" Margin="10,0,0,0">
+                        <TextBlock Text="Создание и восстановление копий недоступны без прав администратора"
+                                   FontWeight="SemiBold"
+                                   FontSize="12" />
+                        <TextBlock Text="Экспорт и импорт BCD требуют повышенных прав. Перезапустите приложение от имени администратора."
+                                   Foreground="{DynamicResource TextMutedBrush}"
+                                   FontSize="11"
+                                   TextWrapping="Wrap"
+                                   Margin="0,3,0,0" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Панель действий -->
+            <Grid Grid.Row="1" Margin="0,0,0,10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <Button Content="Создать копию"
+                        Command="{Binding CreateBackupCommand}"
+                        ToolTip="Выполнить bcdedit /export в стандартный каталог резервных копий"
+                        Style="{StaticResource PrimaryButtonStyle}" />
+
+                <Button Grid.Column="1"
+                        Content="Экспорт в файл…"
+                        Command="{Binding ExportToFileCommand}"
+                        ToolTip="Сохранить резервную копию BCD в выбранный файл"
+                        Margin="6,0,0,0" />
+
+                <TextBlock Grid.Column="2"
+                           Text="{Binding BackupsSummary}"
+                           Margin="12,0,12,0"
+                           VerticalAlignment="Center"
+                           FontSize="11"
+                           Foreground="{DynamicResource TextMutedBrush}"
+                           TextTrimming="CharacterEllipsis" />
+
+                <StackPanel Grid.Column="3"
+                            Orientation="Horizontal"
+                            VerticalAlignment="Center"
+                            Margin="0,0,10,0">
+                    <TextBlock Text="Работа с BCD…"
+                               Foreground="{DynamicResource TextMutedBrush}"
+                               FontSize="11"
+                               Margin="0,0,10,0">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsBusy}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+
+                    <TextBlock Text="{Binding LastUpdatedText, StringFormat=Обновлено: {0}}"
+                               FontSize="10"
+                               Foreground="{DynamicResource TextDimBrush}"
+                               VerticalAlignment="Center" />
+                </StackPanel>
+
+                <Button Grid.Column="4"
+                        Content="Обновить"
+                        Command="{Binding RefreshCommand}" />
+            </Grid>
+
+            <!-- Результат последней операции -->
+            <Border Grid.Row="2"
+                    CornerRadius="5"
+                    Padding="12"
+                    Margin="0,0,0,10"
+                    BorderThickness="1"
+                    Visibility="{Binding HasStatus, Converter={StaticResource BoolToVisibility}}">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Background" Value="{DynamicResource SuccessSoftBrush}" />
+                        <Setter Property="BorderBrush" Value="{DynamicResource SuccessBrush}" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding StatusIsError}" Value="True">
+                                <Setter Property="Background" Value="{DynamicResource DangerSoftBrush}" />
+                                <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <TextBlock Text="{Binding StatusMessage}"
+                           TextWrapping="Wrap"
+                           FontSize="11" />
+            </Border>
+
+            <!-- Таблица копий -->
+            <Border Grid.Row="3"
+                    Style="{StaticResource CardStyle}"
+                    Padding="0"
+                    MinHeight="260"
+                    ClipToBounds="True">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <Border Background="Transparent"
+                            BorderBrush="{DynamicResource BorderBrush}"
+                            BorderThickness="0,0,0,1"
+                            Padding="13,8">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="170" />
+                                <ColumnDefinition Width="100" />
+                                <ColumnDefinition Width="150" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Файл" Style="{StaticResource TableHeaderTextStyle}" />
+                            <TextBlock Grid.Column="1" Text="Создана" Style="{StaticResource TableHeaderTextStyle}" />
+                            <TextBlock Grid.Column="2" Text="Размер" Style="{StaticResource TableHeaderTextStyle}" />
+                            <TextBlock Grid.Column="3" Text="Тип" Style="{StaticResource TableHeaderTextStyle}" />
+                        </Grid>
+                    </Border>
+
+                    <ListBox Grid.Row="1"
+                             ItemsSource="{Binding Backups}"
+                             SelectedItem="{Binding SelectedBackup, Mode=TwoWay}"
+                             Style="{StaticResource TableListBoxStyle}"
+                             ScrollViewer.VerticalScrollBarVisibility="Auto">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="170" />
+                                        <ColumnDefinition Width="100" />
+                                        <ColumnDefinition Width="150" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding FileName}"
+                                                   FontWeight="SemiBold"
+                                                   FontSize="12"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding FilePath}"
+                                                   ToolTip="{Binding FilePath}"
+                                                   FontFamily="Cascadia Mono, Consolas"
+                                                   FontSize="10"
+                                                   Foreground="{DynamicResource TextDimBrush}"
+                                                   TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+
+                                    <TextBlock Grid.Column="1"
+                                               Text="{Binding CreatedText}"
+                                               VerticalAlignment="Center"
+                                               FontSize="10"
+                                               Foreground="{DynamicResource TextMutedBrush}" />
+
+                                    <TextBlock Grid.Column="2"
+                                               Text="{Binding SizeText}"
+                                               VerticalAlignment="Center"
+                                               FontSize="10"
+                                               Foreground="{DynamicResource TextMutedBrush}" />
+
+                                    <TextBlock Grid.Column="3"
+                                               Text="{Binding KindText}"
+                                               VerticalAlignment="Center"
+                                               FontSize="11"
+                                               TextTrimming="CharacterEllipsis">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Kind}" Value="PreImport">
+                                                        <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding Kind}" Value="Manual">
+                                                        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <!-- Пустое состояние -->
+                    <Grid Grid.Row="1"
+                          Background="{DynamicResource SurfaceBrush}"
+                          Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}">
+                        <StackPanel HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    Margin="24">
+                            <TextBlock Text="&#xE74E;"
+                                       FontFamily="Segoe MDL2 Assets"
+                                       FontSize="26"
+                                       Foreground="{DynamicResource TextDimBrush}"
+                                       HorizontalAlignment="Center" />
+                            <TextBlock Text="Резервных копий пока нет"
+                                       FontSize="13"
+                                       FontWeight="SemiBold"
+                                       HorizontalAlignment="Center"
+                                       Margin="0,8,0,0" />
+                            <TextBlock Text="Создайте копию кнопкой «Создать копию» — она сохранится в стандартном каталоге."
+                                       Foreground="{DynamicResource TextMutedBrush}"
+                                       FontSize="11"
+                                       TextWrapping="Wrap"
+                                       TextAlignment="Center"
+                                       MaxWidth="420"
+                                       Margin="0,4,0,0" />
+                        </StackPanel>
+                    </Grid>
+                </Grid>
+            </Border>
+
+            <!-- Действия с выбранной копией -->
+            <Border Grid.Row="4"
+                    Style="{StaticResource CardStyle}"
+                    Padding="12"
+                    Margin="0,10,0,0">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Text="{Binding SelectedBackupPath, StringFormat=Выбрано: {0}}"
+                               ToolTip="{Binding SelectedBackupPath}"
+                               FontFamily="Cascadia Mono, Consolas"
+                               FontSize="10"
+                               Foreground="{DynamicResource TextDimBrush}"
+                               TextTrimming="CharacterEllipsis"
+                               Margin="0,0,0,9" />
+
+                    <WrapPanel Grid.Row="1" Orientation="Horizontal">
+                        <Button Content="Восстановить из копии"
+                                Command="{Binding ImportSelectedCommand}"
+                                ToolTip="Импортировать выбранную копию в BCD (bcdedit /import). Перед импортом создаётся новая резервная копия."
+                                Style="{StaticResource DangerButtonStyle}"
+                                Margin="0,0,6,0" />
+
+                        <Button Content="Импорт из файла…"
+                                Command="{Binding ImportFromFileCommand}"
+                                ToolTip="Выбрать файл резервной копии BCD вне стандартного каталога"
+                                Style="{StaticResource DangerOutlineButtonStyle}"
+                                Margin="0,0,6,0" />
+
+                        <Button Content="Сохранить как…"
+                                Command="{Binding SaveSelectedAsCommand}"
+                                Margin="0,0,6,0" />
+
+                        <Button Content="Удалить"
+                                Command="{Binding DeleteSelectedCommand}"
+                                Style="{StaticResource DangerOutlineButtonStyle}"
+                                Margin="0,0,6,0" />
+
+                        <Button Content="Открыть папку копий"
+                                Command="{Binding OpenFolderCommand}" />
+                    </WrapPanel>
+                </Grid>
+            </Border>
+
+            <!-- Сведения о каталоге -->
+            <Border Grid.Row="5"
+                    Background="{DynamicResource SurfaceAltBrush}"
+                    CornerRadius="4"
+                    Padding="11"
+                    Margin="0,10,0,0">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xE74E;"
+                               FontFamily="Segoe MDL2 Assets"
+                               FontSize="12"
+                               Foreground="{DynamicResource TextMutedBrush}"
+                               VerticalAlignment="Top"
+                               Margin="0,1,7,0" />
+                    <TextBlock TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextMutedBrush}"
+                               FontSize="10"
+                               MaxWidth="760">
+                        <Run Text="Каталог копий:" />
+                        <Run Text="{Binding BackupDirectoryText, Mode=OneWay}"
+                             FontFamily="Cascadia Mono, Consolas" />
+                        <LineBreak />
+                        <Run Text="Импорт заменяет хранилище BCD данными из файла и влияет на загрузку системы. Перед импортом всегда создаётся копия текущего хранилища." />
+                    </TextBlock>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </ScrollViewer>
+</UserControl>

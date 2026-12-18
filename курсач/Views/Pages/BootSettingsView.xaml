@@ -1,0 +1,361 @@
+﻿<UserControl x:Class="OsBootManager.Views.Pages.BootSettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d"
+             d:DesignHeight="620"
+             d:DesignWidth="900">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel>
+
+            <!-- Предупреждение об отсутствии прав -->
+            <Border CornerRadius="5"
+                    Padding="12"
+                    Margin="0,0,0,12"
+                    Background="{DynamicResource DangerSoftBrush}"
+                    BorderBrush="{DynamicResource DangerBrush}"
+                    BorderThickness="1">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding CanMutate}" Value="False">
+                                <Setter Property="Visibility" Value="Visible" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="&#xE7BA;"
+                               FontFamily="Segoe MDL2 Assets"
+                               FontSize="15"
+                               Foreground="{DynamicResource DangerBrush}"
+                               VerticalAlignment="Top"
+                               Margin="0,1,0,0" />
+                    <StackPanel Grid.Column="1" Margin="10,0,0,0">
+                        <TextBlock Text="Изменения недоступны без прав администратора"
+                                   FontWeight="SemiBold"
+                                   FontSize="12" />
+                        <TextBlock Text="Чтение и изменение BCD требуют повышенных прав. Перезапустите приложение от имени администратора."
+                                   Foreground="{DynamicResource TextMutedBrush}"
+                                   FontSize="11"
+                                   TextWrapping="Wrap"
+                                   Margin="0,3,0,0" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Панель действий -->
+            <Grid Margin="0,0,0,10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <Button Content="Обновить"
+                        Command="{Binding RefreshCommand}"
+                        Style="{StaticResource PrimaryButtonStyle}" />
+
+                <TextBlock Grid.Column="1"
+                           Text="Перед каждым изменением создаётся экспорт BCD."
+                           Margin="12,0,12,0"
+                           VerticalAlignment="Center"
+                           FontSize="11"
+                           Foreground="{DynamicResource TextMutedBrush}"
+                           TextTrimming="CharacterEllipsis" />
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="Чтение BCD…"
+                               Foreground="{DynamicResource TextMutedBrush}"
+                               FontSize="11"
+                               Margin="0,0,10,0">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsBusy}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+
+                    <TextBlock Text="{Binding LastUpdatedText, StringFormat=Обновлено: {0}}"
+                               FontSize="10"
+                               Foreground="{DynamicResource TextDimBrush}"
+                               VerticalAlignment="Center" />
+                </StackPanel>
+            </Grid>
+
+            <!-- Результат последней операции -->
+            <Border CornerRadius="5"
+                    Padding="12"
+                    Margin="0,0,0,12"
+                    BorderThickness="1"
+                    Visibility="{Binding HasStatus, Converter={StaticResource BoolToVisibility}}">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Background" Value="{DynamicResource SuccessSoftBrush}" />
+                        <Setter Property="BorderBrush" Value="{DynamicResource SuccessBrush}" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding StatusIsError}" Value="True">
+                                <Setter Property="Background" Value="{DynamicResource DangerSoftBrush}" />
+                                <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <TextBlock Text="{Binding StatusMessage}"
+                           TextWrapping="Wrap"
+                           FontSize="11" />
+            </Border>
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- Тайм-аут -->
+                <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource CardStyle}" Margin="0,0,6,12">
+                    <StackPanel>
+                        <TextBlock Text="Тайм-аут меню" Style="{StaticResource CaptionTextStyle}" />
+                        <TextBlock Text="{Binding CurrentTimeoutText}"
+                                   FontSize="18"
+                                   FontWeight="SemiBold"
+                                   Margin="0,6,0,0" />
+                        <TextBlock Text="Текущее значение в BCD"
+                                   Style="{StaticResource MutedTextStyle}"
+                                   FontSize="10"
+                                   Margin="0,1,0,0" />
+
+                        <TextBlock Text="Сколько секунд ждать выбора записи перед загрузкой по умолчанию."
+                                   Foreground="{DynamicResource TextMutedBrush}"
+                                   FontSize="11"
+                                   TextWrapping="Wrap"
+                                   Margin="0,12,0,0" />
+
+                        <Grid Margin="0,10,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox Text="{Binding TimeoutInput, UpdateSourceTrigger=PropertyChanged}"
+                                     MaxLength="3" />
+                            <TextBlock Grid.Column="1"
+                                       Text="секунд"
+                                       Style="{StaticResource InfoLabelStyle}"
+                                       Margin="8,0,0,0" />
+                        </Grid>
+
+                        <TextBlock Text="{Binding TimeoutValidationMessage}"
+                                   Foreground="{DynamicResource DangerBrush}"
+                                   FontSize="10"
+                                   TextWrapping="Wrap"
+                                   Margin="0,5,0,0"
+                                   Visibility="{Binding HasTimeoutValidationError, Converter={StaticResource BoolToVisibility}}" />
+
+                        <Button Content="Применить тайм-аут"
+                                Command="{Binding ApplyTimeoutCommand}"
+                                Style="{StaticResource PrimaryButtonStyle}"
+                                HorizontalAlignment="Left"
+                                Margin="0,12,0,0" />
+
+                        <TextBlock Text="Допустимо от 0 до 999 секунд. Значение 0 отключает ожидание."
+                                   Style="{StaticResource MutedTextStyle}"
+                                   FontSize="10"
+                                   TextWrapping="Wrap"
+                                   Margin="0,8,0,0" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Запись по умолчанию -->
+                <Border Grid.Row="0" Grid.Column="1" Style="{StaticResource CardStyle}" Margin="6,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="Запись по умолчанию" Style="{StaticResource CaptionTextStyle}" />
+                        <TextBlock Text="{Binding CurrentDefaultText}"
+                                   FontSize="16"
+                                   FontWeight="SemiBold"
+                                   TextWrapping="Wrap"
+                                   Margin="0,6,0,0" />
+                        <TextBlock Text="Текущая запись по умолчанию"
+                                   Style="{StaticResource MutedTextStyle}"
+                                   FontSize="10"
+                                   Margin="0,1,0,0" />
+
+                        <TextBlock Text="Запись, которая загрузится после истечения тайм-аута меню."
+                                   Foreground="{DynamicResource TextMutedBrush}"
+                                   FontSize="11"
+                                   TextWrapping="Wrap"
+                                   Margin="0,12,0,0" />
+
+                        <ComboBox ItemsSource="{Binding DefaultEntryOptions}"
+                                  SelectedItem="{Binding SelectedDefaultEntry, Mode=TwoWay}"
+                                  Margin="0,10,0,0">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Title}"
+                                                   FontWeight="SemiBold"
+                                                   FontSize="11"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Identifier}"
+                                                   FontFamily="Cascadia Mono, Consolas"
+                                                   FontSize="10"
+                                                   Foreground="{DynamicResource TextDimBrush}"
+                                                   TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+
+                        <Button Content="Назначить по умолчанию"
+                                Command="{Binding ApplyDefaultCommand}"
+                                Style="{StaticResource PrimaryButtonStyle}"
+                                HorizontalAlignment="Left"
+                                Margin="0,12,0,0" />
+
+                        <TextBlock Text="Показываются только загрузчики ОС. Служебные записи изменить нельзя."
+                                   Style="{StaticResource MutedTextStyle}"
+                                   FontSize="10"
+                                   TextWrapping="Wrap"
+                                   Margin="0,8,0,0" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Отображение меню -->
+                <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource CardStyle}" Margin="0,0,6,0">
+                    <StackPanel>
+                        <TextBlock Text="Отображение меню" Style="{StaticResource CaptionTextStyle}" />
+                        <TextBlock Text="{Binding CurrentMenuVisibilityText}"
+                                   FontSize="16"
+                                   FontWeight="SemiBold"
+                                   Margin="0,6,0,0" />
+                        <TextBlock Text="Параметр displaybootmenu у {bootmgr}"
+                                   Style="{StaticResource MutedTextStyle}"
+                                   FontSize="10"
+                                   Margin="0,1,0,0" />
+
+                        <TextBlock Text="Показывать ли меню выбора загрузочной записи при старте системы."
+                                   Foreground="{DynamicResource TextMutedBrush}"
+                                   FontSize="11"
+                                   TextWrapping="Wrap"
+                                   Margin="0,12,0,0" />
+
+                        <ComboBox ItemsSource="{Binding MenuVisibilityOptions}"
+                                  SelectedItem="{Binding SelectedMenuVisibility, Mode=TwoWay}"
+                                  DisplayMemberPath="Title"
+                                  Margin="0,10,0,0" />
+
+                        <TextBlock Text="{Binding SelectedMenuVisibility.Description}"
+                                   Style="{StaticResource MutedTextStyle}"
+                                   FontSize="10"
+                                   Margin="0,5,0,0" />
+
+                        <Button Content="Применить отображение"
+                                Command="{Binding ApplyMenuVisibilityCommand}"
+                                Style="{StaticResource PrimaryButtonStyle}"
+                                HorizontalAlignment="Left"
+                                Margin="0,12,0,0" />
+
+                        <TextBlock Text="На BIOS-системах параметр действует напрямую; на UEFI поведение зависит от политики меню."
+                                   Style="{StaticResource MutedTextStyle}"
+                                   FontSize="10"
+                                   TextWrapping="Wrap"
+                                   Margin="0,8,0,0" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Политика меню -->
+                <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource CardStyle}" Margin="6,0,0,0">
+                    <StackPanel>
+                        <TextBlock Text="Политика меню" Style="{StaticResource CaptionTextStyle}" />
+                        <TextBlock Text="{Binding CurrentPolicyText}"
+                                   FontSize="16"
+                                   FontWeight="SemiBold"
+                                   Margin="0,6,0,0" />
+                        <TextBlock Text="Параметр bootmenupolicy у загрузчика ОС"
+                                   Style="{StaticResource MutedTextStyle}"
+                                   FontSize="10"
+                                   Margin="0,1,0,0" />
+                        <TextBlock Text="{Binding PolicyTargetText, StringFormat='Запись: {0}'}"
+                                   Style="{StaticResource MutedTextStyle}"
+                                   FontSize="10"
+                                   TextWrapping="Wrap"
+                                   Margin="0,1,0,0" />
+
+                        <TextBlock Text="Вариант меню Windows: Standard или классическое Legacy."
+                                   Foreground="{DynamicResource TextMutedBrush}"
+                                   FontSize="11"
+                                   TextWrapping="Wrap"
+                                   Margin="0,12,0,0" />
+
+                        <ComboBox ItemsSource="{Binding PolicyOptions}"
+                                  SelectedItem="{Binding SelectedPolicy, Mode=TwoWay}"
+                                  DisplayMemberPath="Title"
+                                  Margin="0,10,0,0" />
+
+                        <TextBlock Text="{Binding SelectedPolicy.Description}"
+                                   Style="{StaticResource MutedTextStyle}"
+                                   FontSize="10"
+                                   Margin="0,5,0,0" />
+
+                        <Button Content="Применить политику"
+                                Command="{Binding ApplyPolicyCommand}"
+                                Style="{StaticResource PrimaryButtonStyle}"
+                                HorizontalAlignment="Left"
+                                Margin="0,12,0,0" />
+
+                        <TextBlock Text="Для Windows 10/11 обычно используется Standard. Legacy включает классическое меню и F8."
+                                   Style="{StaticResource MutedTextStyle}"
+                                   FontSize="10"
+                                   TextWrapping="Wrap"
+                                   Margin="0,8,0,0" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- Сведения о резервном копировании -->
+            <Border Background="{DynamicResource SurfaceAltBrush}"
+                    CornerRadius="4"
+                    Padding="11"
+                    Margin="0,12,0,0">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xE74E;"
+                               FontFamily="Segoe MDL2 Assets"
+                               FontSize="12"
+                               Foreground="{DynamicResource TextMutedBrush}"
+                               VerticalAlignment="Top"
+                               Margin="0,1,7,0" />
+                    <TextBlock TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextMutedBrush}"
+                               FontSize="10"
+                               MaxWidth="760">
+                        <Run Text="Перед каждым изменением выполняется bcdedit /export в каталог:" />
+                        <LineBreak />
+                        <Run Text="{Binding BackupDirectoryText, Mode=OneWay}"
+                             FontFamily="Cascadia Mono, Consolas" />
+                        <LineBreak />
+                        <Run Text="Изменения применяются к реальному хранилищу BCD. Тестируйте их в виртуальной машине." />
+                    </TextBlock>
+                </StackPanel>
+            </Border>
+
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

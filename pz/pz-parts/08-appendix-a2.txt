@@ -1,0 +1,299 @@
+PB
+LCAP|Листинг А.6|BcdService.Backup.cs
+CODE|public async Task<BcdChangeResult> CreateBackupAsync(
+CODE|    string? destinationPath = null,
+CODE|    CancellationToken cancellationToken = default)
+CODE|{
+CODE|    EnsureElevated();
+CODE|
+CODE|    var path = string.IsNullOrWhiteSpace(destinationPath)
+CODE|        ? BuildAutomaticBackupPath("backup")
+CODE|        : NormalizeBackupPath(destinationPath);
+CODE|
+CODE|    await ExportToFileAsync(
+CODE|        path,
+CODE|        "ручная резервная копия BCD",
+CODE|        "Не удалось создать резервную копию BCD.",
+CODE|        cancellationToken);
+CODE|
+CODE|    return new BcdChangeResult(
+CODE|        "Резервная копия BCD создана.", path);
+CODE|}
+CODE|
+CODE|public async Task<BcdImportResult> ImportStoreAsync(
+CODE|    string sourceFilePath,
+CODE|    CancellationToken cancellationToken = default)
+CODE|{
+CODE|    EnsureElevated();
+CODE|    var sourcePath = NormalizeBackupPath(sourceFilePath);
+CODE|
+CODE|    if (!File.Exists(sourcePath))
+CODE|    {
+CODE|        throw new BcdOperationException(
+CODE|            BcdErrorKind.InvalidRequest,
+CODE|            $"Файл копии не найден: {sourcePath}");
+CODE|    }
+CODE|
+CODE|    ValidateBackupHeader(sourcePath);
+CODE|
+CODE|    // Обязательная копия текущего хранилища до импорта.
+CODE|    var preImportPath =
+CODE|        BuildAutomaticBackupPath("preimport");
+CODE|    await ExportToFileAsync(preImportPath, ...);
+CODE|    // ...
+CODE|}
+PB
+LCAP|Листинг А.7|WinPeInstallService.cs
+CODE|private async Task CopyAsync(
+CODE|    string sourceRoot,
+CODE|    string setupRoot,
+CODE|    CopyPlan plan,
+CODE|    IProgress<InstallProgress>? progress,
+CODE|    CancellationToken cancellationToken)
+CODE|{
+CODE|    var buffer =
+CODE|        ArrayPool<byte>.Shared.Rent(CopyBufferSize);
+CODE|    long copied = 0;
+CODE|
+CODE|    foreach (var file in plan.Files)
+CODE|    {
+CODE|        cancellationToken.ThrowIfCancellationRequested();
+CODE|
+CODE|        var destinationPath =
+CODE|            Path.Combine(setupRoot, file.RelativePath);
+CODE|        Directory.CreateDirectory(
+CODE|            Path.GetDirectoryName(destinationPath)!);
+CODE|
+CODE|        await using var source = new FileStream(
+CODE|            Path.Combine(sourceRoot, file.RelativePath),
+CODE|            FileMode.Open, FileAccess.Read, FileShare.Read,
+CODE|            CopyBufferSize,
+CODE|            FileOptions.Asynchronous |
+CODE|                FileOptions.SequentialScan);
+CODE|        await using var destination = new FileStream(
+CODE|            destinationPath, FileMode.Create,
+CODE|            FileAccess.Write, FileShare.None,
+CODE|            CopyBufferSize,
+CODE|            FileOptions.Asynchronous |
+CODE|                FileOptions.SequentialScan);
+CODE|
+CODE|        int read;
+CODE|        while ((read = await source.ReadAsync(
+CODE|                   buffer.AsMemory(0, CopyBufferSize),
+CODE|                   cancellationToken)) > 0)
+CODE|        {
+CODE|            await destination.WriteAsync(
+CODE|                buffer.AsMemory(0, read),
+CODE|                cancellationToken);
+CODE|            copied += read;
+CODE|        }
+CODE|    }
+CODE|}
+PB
+LCAP|Листинг А.8|ImageApplyService.cs
+CODE|private static void EnsureTargetVolume(string drive)
+CODE|{
+CODE|    var root = drive + Path.DirectorySeparatorChar;
+CODE|    var volume = new DriveInfo(drive);
+CODE|
+CODE|    if (!volume.IsReady)
+CODE|    {
+CODE|        throw new BcdOperationException(
+CODE|            BcdErrorKind.InvalidRequest,
+CODE|            $"Раздел {drive} недоступен.");
+CODE|    }
+CODE|
+CODE|    if (volume.DriveType != DriveType.Fixed)
+CODE|    {
+CODE|        throw new BcdOperationException(
+CODE|            BcdErrorKind.InvalidRequest,
+CODE|            "Нужен раздел на внутреннем диске.");
+CODE|    }
+CODE|
+CODE|    if (!volume.DriveFormat.Equals(
+CODE|            "NTFS", StringComparison.OrdinalIgnoreCase))
+CODE|    {
+CODE|        throw new BcdOperationException(
+CODE|            BcdErrorKind.InvalidRequest, "Нужен NTFS.");
+CODE|    }
+CODE|
+CODE|    var systemRoot =
+CODE|        Path.GetPathRoot(Environment.SystemDirectory);
+CODE|
+CODE|    if (string.Equals(systemRoot, root,
+CODE|            StringComparison.OrdinalIgnoreCase))
+CODE|    {
+CODE|        throw new BcdOperationException(
+CODE|            BcdErrorKind.InvalidRequest,
+CODE|            "Это раздел с работающей Windows.");
+CODE|    }
+CODE|
+CODE|    if (InstallTargetScanner.ContainsWindows(root))
+CODE|    {
+CODE|        // На разделе уже есть система — отказ.
+CODE|    }
+CODE|}
+PB
+LCAP|Листинг А.9|LogService.cs
+CODE|public void Write(LogLevel level, string category,
+CODE|                  string message)
+CODE|{
+CODE|    var record = new LogRecord(DateTimeOffset.Now,
+CODE|        level, category ?? string.Empty,
+CODE|        message ?? string.Empty);
+CODE|
+CODE|    lock (_gate)
+CODE|    {
+CODE|        _entries.Add(record);
+CODE|
+CODE|        if (_entries.Count > MaxEntries)
+CODE|        {
+CODE|            _entries.RemoveRange(
+CODE|                0, _entries.Count - MaxEntries);
+CODE|        }
+CODE|    }
+CODE|
+CODE|    AppendToFile(record);
+CODE|    EntryAdded?.Invoke(this, record);
+CODE|}
+CODE|
+CODE|private void AppendToFile(LogRecord record)
+CODE|{
+CODE|    try
+CODE|    {
+CODE|        Directory.CreateDirectory(LogDirectory);
+CODE|
+CODE|        var line = string.Join('|',
+CODE|            record.Timestamp.ToString("o"),
+CODE|            record.Level.ToString().ToUpperInvariant(),
+CODE|            Sanitize(record.Category),
+CODE|            Sanitize(record.Message));
+CODE|
+CODE|        File.AppendAllText(CurrentFilePath,
+CODE|            line + Environment.NewLine,
+CODE|            new UTF8Encoding(false));
+CODE|    }
+CODE|    catch (Exception)
+CODE|    {
+CODE|        // Журнал не должен ломать операции с BCD.
+CODE|    }
+CODE|}
+PB
+LCAP|Листинг А.10|App.xaml.cs
+CODE|protected override void OnStartup(StartupEventArgs e)
+CODE|{
+CODE|    base.OnStartup(e);
+CODE|
+CODE|    // Composition root: зависимости собираются вручную.
+CODE|    var adminService = new AdminService();
+CODE|    var systemInfoService =
+CODE|        new SystemInfoService(adminService);
+CODE|    var logService = new LogService();
+CODE|    var processRunner = new ProcessRunner();
+CODE|    var bcdService = new BcdService(
+CODE|        processRunner, adminService, logService);
+CODE|    var backupService = new BackupService(
+CODE|        bcdService.BackupDirectory, logService);
+CODE|    var isoMounter = new IsoMounter();
+CODE|
+CODE|    var winPeInstallService = new WinPeInstallService(
+CODE|        bcdService, isoMounter, systemInfoService,
+CODE|        adminService, processRunner, logService);
+CODE|    var imageApplyService = new ImageApplyService(
+CODE|        isoMounter, bcdService, adminService,
+CODE|        processRunner, logService);
+CODE|
+CODE|    var viewModel = new MainViewModel(
+CODE|        systemInfoService, adminService, bcdService,
+CODE|        backupService, logService, new DialogService(),
+CODE|        new FileDialogService(), grubDetectionService,
+CODE|        winPeInstallService, imageApplyService);
+CODE|
+CODE|    var window = new MainWindow
+CODE|    {
+CODE|        DataContext = viewModel
+CODE|    };
+CODE|    window.Show();
+CODE|}
+PB
+LCAP|Листинг А.11|ImageApplyService.cs
+CODE|private static async Task PollProgressAsync(
+CODE|    string drive, long estimate,
+CODE|    Task<ProcessResult> applyTask,
+CODE|    IProgress<InstallProgress>? progress,
+CODE|    CancellationToken cancellationToken)
+CODE|{
+CODE|    if (progress is null) { return; }
+CODE|
+CODE|    var startFree =
+CODE|        new DriveInfo(drive).AvailableFreeSpace;
+CODE|
+CODE|    try
+CODE|    {
+CODE|        while (!applyTask.IsCompleted)
+CODE|        {
+CODE|            await Task.Delay(
+CODE|                TimeSpan.FromSeconds(2),
+CODE|                cancellationToken);
+CODE|
+CODE|            if (applyTask.IsCompleted) { break; }
+CODE|
+CODE|            var free = new DriveInfo(drive)
+CODE|                .AvailableFreeSpace;
+CODE|            var written = Math.Max(0, startFree - free);
+CODE|            var ratio = estimate <= 0
+CODE|                ? 0d
+CODE|                : Math.Min(1d, (double)written / estimate);
+CODE|            var percent = 5 + (int)Math.Round(ratio * 90);
+CODE|
+CODE|            progress.Report(new InstallProgress(
+CODE|                "Применение образа Windows",
+CODE|                Math.Clamp(percent, 5, 95)));
+CODE|        }
+CODE|    }
+CODE|    catch (OperationCanceledException)
+CODE|    {
+CODE|        // Опрос завершается вместе с операцией.
+CODE|    }
+CODE|}
+PB
+LCAP|Листинг А.12|BcdService.WinPe.cs
+CODE|private async Task RollbackWinPeEntryAsync(
+CODE|    string? identifier, bool createdRamdiskOptions)
+CODE|{
+CODE|    if (identifier is not null)
+CODE|    {
+CODE|        await TryRunBcdEditAsync(
+CODE|            new[] { "/delete", identifier, "/f" });
+CODE|    }
+CODE|
+CODE|    if (createdRamdiskOptions)
+CODE|    {
+CODE|        await TryRunBcdEditAsync(
+CODE|            new[] { "/delete", "{ramdiskoptions}", "/f" });
+CODE|    }
+CODE|}
+CODE|
+CODE|private async Task TryRunBcdEditAsync(
+CODE|    IReadOnlyList<string> arguments)
+CODE|{
+CODE|    var command = string.Join(' ', arguments);
+CODE|
+CODE|    try
+CODE|    {
+CODE|        var result = await RunBcdEditAsync(
+CODE|            arguments, CancellationToken.None);
+CODE|
+CODE|        if (result.ExitCode != 0)
+CODE|        {
+CODE|            _logService.Write(LogLevel.Warning, "BCD",
+CODE|                $"Откат: bcdedit {command} — код " +
+CODE|                $"{result.ExitCode}.");
+CODE|        }
+CODE|    }
+CODE|    catch (Exception ex)
+CODE|    {
+CODE|        _logService.Write(LogLevel.Warning, "BCD",
+CODE|            $"Откат не выполнен: {ex.Message}");
+CODE|    }
+CODE|}
